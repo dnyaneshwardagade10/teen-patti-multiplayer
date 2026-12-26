@@ -9,7 +9,6 @@ public class TeenPattiHandEvaluator {
 
     public EvaluatedHand evaluate(List<Card> cards) {
 
-        // Validate input
         if (cards == null) {
             throw new IllegalArgumentException("Cards cannot be null");
         }
@@ -20,7 +19,16 @@ public class TeenPattiHandEvaluator {
             );
         }
 
-        // Check duplicate cards
+        // Validate individual cards
+        for (Card card : cards) {
+            if (card == null) {
+                throw new IllegalArgumentException(
+                    "Hand cannot contain null cards"
+                );
+            }
+        }
+
+        // Check duplicate physical cards
         for (int i = 0; i < cards.size(); i++) {
 
             for (int j = i + 1; j < cards.size(); j++) {
@@ -62,7 +70,7 @@ public class TeenPattiHandEvaluator {
             cards.get(0).getSuit() == cards.get(1).getSuit()
             && cards.get(1).getSuit() == cards.get(2).getSuit();
 
-        // Check Sequence
+        // Check normal sequence
         boolean normalSequence =
             ranks.get(0) - ranks.get(1) == 1
             && ranks.get(1) - ranks.get(2) == 1;
