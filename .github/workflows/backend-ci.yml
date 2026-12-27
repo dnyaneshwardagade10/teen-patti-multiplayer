@@ -17,6 +17,29 @@ jobs:
     name: Backend Tests
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: teenpatti_db
+          MYSQL_USER: teenpatti_user
+          MYSQL_PASSWORD: test_password
+          MYSQL_ROOT_PASSWORD: test_root_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ptest_root_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      MYSQL_DATABASE: teenpatti_db
+      MYSQL_USER: teenpatti_user
+      MYSQL_PASSWORD: test_password
+      MYSQL_PORT: 3306
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
