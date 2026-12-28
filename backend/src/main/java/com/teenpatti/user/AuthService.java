@@ -1,4 +1,9 @@
+
 package com.teenpatti.user;
+
+import com.teenpatti.config.JwtService;
+import com.teenpatti.wallet.Wallet;
+import com.teenpatti.wallet.WalletRepository;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -8,23 +13,24 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.teenpatti.config.JwtService;
-
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final WalletRepository walletRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
 
     public AuthService(
             UserRepository userRepository,
+            WalletRepository walletRepository,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             JwtService jwtService) {
 
         this.userRepository = userRepository;
+        this.walletRepository = walletRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
@@ -54,7 +60,13 @@ public class AuthService {
                 hashedPassword
         );
 
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        Wallet wallet = new Wallet(savedUser);
+
+        walletRepository.save(wallet);
+
+        return savedUser;
     }
 
     public LoginResponse login(LoginRequest request) {
