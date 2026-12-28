@@ -2,6 +2,8 @@
 package com.teenpatti.user;
 
 import com.teenpatti.config.JwtService;
+import com.teenpatti.wallet.Wallet;
+import com.teenpatti.wallet.WalletRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +29,9 @@ class AuthServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private WalletRepository walletRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -70,6 +75,7 @@ class AuthServiceTest {
 
         verify(passwordEncoder).encode("password123");
         verify(userRepository).save(any(User.class));
+        verify(walletRepository).save(any(Wallet.class));
     }
 
     @Test
@@ -90,6 +96,7 @@ class AuthServiceTest {
         );
 
         verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(walletRepository);
     }
 
     @Test
@@ -113,6 +120,7 @@ class AuthServiceTest {
         );
 
         verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(walletRepository);
     }
 
     @Test
