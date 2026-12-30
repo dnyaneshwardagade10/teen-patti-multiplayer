@@ -1,15 +1,17 @@
+
 package com.teenpatti.config;
 
 import com.teenpatti.user.DuplicateAccountException;
+import com.teenpatti.wallet.IdempotencyConflictException;
+import com.teenpatti.wallet.InsufficientBalanceException;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.http.HttpStatus;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -41,50 +43,65 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleDuplicateAccount(
             DuplicateAccountException exception) {
 
-        Map<String, String> error = new LinkedHashMap<>();
+        return createErrorResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage()
+        );
+    }
 
-        error.put("error", exception.getMessage());
+    @ExceptionHandler({
+            IllegalStateException.class,
+            IdempotencyConflictException.class,
+            InsufficientBalanceException.class
+    })
+    public ResponseEntity<Map<String, String>> handleBusinessConflict(
+            RuntimeException exception) {
 
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(error);
+        return createErrorResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage()
+        );
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(
             DataIntegrityViolationException exception) {
 
-        Map<String, String> error = new LinkedHashMap<>();
-
-        error.put("error", "Username or email already exists");
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(error);
+        return createErrorResponse(
+                HttpStatus.CONFLICT,
+                "Request conflicts with existing data"
+        );
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(
             IllegalArgumentException exception) {
 
-        Map<String, String> error = new LinkedHashMap<>();
+        return createErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage()
+        );
+    }
 
-        error.put("error", exception.getMessage());
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Map<String, String>> handleAuthenticationException(
+            AuthenticationException exception) {
+
+        return createErrorResponse(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username or password"
+        );
+    }
+
+    private ResponseEntity<Map<String, String>> createErrorResponse(
+            HttpStatus status,
+            String message) {
+
+        Map<String, String> error = new LinkedHashMap<>();
+        error.put("error", message);
 
         return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
+                .status(status)
                 .body(error);
     }
-    @ExceptionHandler(AuthenticationException.class)
-public ResponseEntity<Map<String, String>> handleAuthenticationException(
-        AuthenticationException exception) {
-
-    Map<String, String> error = new LinkedHashMap<>();
-
-    error.put("error", "Invalid username or password");
-
-    return ResponseEntity
-            .status(HttpStatus.UNAUTHORIZED)
-            .body(error);
-}
 }
