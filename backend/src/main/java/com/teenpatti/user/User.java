@@ -43,6 +43,10 @@ public class User {
         this.status = UserStatus.ACTIVE;
     }
 
+    public void suspend() {
+        this.status = UserStatus.SUSPENDED;
+    }
+
     public Long getId() {
         return id;
     }
