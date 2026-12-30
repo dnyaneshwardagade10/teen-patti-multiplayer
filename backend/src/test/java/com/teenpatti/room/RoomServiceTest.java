@@ -16,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -34,6 +33,9 @@ class RoomServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private RoomCodeGenerator roomCodeGenerator;
+
     @InjectMocks
     private RoomService roomService;
 
@@ -41,6 +43,7 @@ class RoomServiceTest {
 
     @BeforeEach
     void setUp() {
+
         activeUser = mock(User.class);
 
         lenient()
@@ -56,7 +59,10 @@ class RoomServiceTest {
         when(userRepository.findById(userId))
                 .thenReturn(Optional.of(activeUser));
 
-        when(roomRepository.existsByRoomCode("ABC123"))
+        when(roomCodeGenerator.generate())
+                .thenReturn("ABC12345");
+
+        when(roomRepository.existsByRoomCode("ABC12345"))
                 .thenReturn(false);
 
         when(roomRepository.save(any(Room.class)))
@@ -67,14 +73,13 @@ class RoomServiceTest {
 
         Room room = roomService.createRoom(
                 userId,
-                "ABC123",
                 "Test Room",
                 6,
                 100L
         );
 
         assertNotNull(room);
-        assertEquals("ABC123", room.getRoomCode());
+        assertEquals("ABC12345", room.getRoomCode());
         assertEquals("Test Room", room.getName());
         assertEquals(6, room.getMaxPlayers());
         assertEquals(100L, room.getBootAmount());
@@ -92,6 +97,44 @@ class RoomServiceTest {
     }
 
     @Test
+    void createRoomShouldRetryWhenGeneratedCodeAlreadyExists() {
+
+        Long userId = 1L;
+
+        when(userRepository.findById(userId))
+                .thenReturn(Optional.of(activeUser));
+
+        when(roomCodeGenerator.generate())
+                .thenReturn("ABC12345", "XYZ67890");
+
+        when(roomRepository.existsByRoomCode("ABC12345"))
+                .thenReturn(true);
+
+        when(roomRepository.existsByRoomCode("XYZ67890"))
+                .thenReturn(false);
+
+        when(roomRepository.save(any(Room.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        when(roomMemberRepository.save(any(RoomMember.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Room room = roomService.createRoom(
+                userId,
+                "Test Room",
+                6,
+                100L
+        );
+
+        assertNotNull(room);
+        assertEquals("XYZ67890", room.getRoomCode());
+
+        verify(roomCodeGenerator, times(2)).generate();
+        verify(roomRepository, times(1)).save(any(Room.class));
+        verify(roomMemberRepository, times(1)).save(any(RoomMember.class));
+    }
+
+    @Test
     void joinRoomShouldAssignNextAvailableSeat() {
 
         Long userId = 2L;
@@ -106,7 +149,7 @@ class RoomServiceTest {
 
         when(existingMember.getSeatNumber()).thenReturn(1);
 
-        when(roomRepository.findByRoomCodeForUpdate("ABC123"))
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
 
         when(userRepository.findById(userId))
@@ -126,7 +169,7 @@ class RoomServiceTest {
         when(roomMemberRepository.save(any(RoomMember.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        RoomMember membership = roomService.joinRoom("ABC123", userId);
+        RoomMember membership = roomService.joinRoom("ABC12345", userId);
 
         assertNotNull(membership);
         assertEquals(2, membership.getSeatNumber());
@@ -144,7 +187,7 @@ class RoomServiceTest {
         when(room.getId()).thenReturn(10L);
         when(room.getStatus()).thenReturn(RoomStatus.WAITING);
 
-        when(roomRepository.findByRoomCodeForUpdate("ABC123"))
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
 
         when(userRepository.findById(userId))
@@ -158,7 +201,7 @@ class RoomServiceTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> roomService.joinRoom("ABC123", userId)
+                () -> roomService.joinRoom("ABC12345", userId)
         );
 
         verify(roomMemberRepository, never()).save(any());
@@ -175,7 +218,7 @@ class RoomServiceTest {
         when(room.getStatus()).thenReturn(RoomStatus.WAITING);
         when(room.getMaxPlayers()).thenReturn(2);
 
-        when(roomRepository.findByRoomCodeForUpdate("ABC123"))
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
 
         when(userRepository.findById(userId))
@@ -190,7 +233,7 @@ class RoomServiceTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> roomService.joinRoom("ABC123", userId)
+                () -> roomService.joinRoom("ABC12345", userId)
         );
 
         verify(roomMemberRepository, never()).save(any());
@@ -202,13 +245,14 @@ class RoomServiceTest {
         Long userId = 2L;
 
         Room room = mock(Room.class);
+
         RoomMember membership = new RoomMember(
                 room,
                 activeUser,
                 2
         );
 
-        when(roomRepository.findByRoomCodeForUpdate("ABC123"))
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
 
         when(room.getId()).thenReturn(10L);
@@ -216,7 +260,7 @@ class RoomServiceTest {
         when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, userId))
                 .thenReturn(Optional.of(membership));
 
-        roomService.leaveRoom("ABC123", userId);
+        roomService.leaveRoom("ABC12345", userId);
 
         assertEquals(RoomMemberStatus.LEFT, membership.getStatus());
         assertNotNull(membership.getLeftAt());
@@ -245,7 +289,7 @@ class RoomServiceTest {
         when(room.getStatus()).thenReturn(RoomStatus.WAITING);
         when(room.getMaxPlayers()).thenReturn(6);
 
-        when(roomRepository.findByRoomCodeForUpdate("ABC123"))
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
 
         when(userRepository.findById(userId))
@@ -262,7 +306,7 @@ class RoomServiceTest {
                 10L, RoomMemberStatus.JOINED))
                 .thenReturn(List.of(occupiedMember));
 
-        RoomMember membership = roomService.joinRoom("ABC123", userId);
+        RoomMember membership = roomService.joinRoom("ABC12345", userId);
 
         assertSame(existingMembership, membership);
         assertEquals(RoomMemberStatus.JOINED, membership.getStatus());
@@ -289,7 +333,6 @@ class RoomServiceTest {
                 IllegalStateException.class,
                 () -> roomService.createRoom(
                         userId,
-                        "ABC123",
                         "Test Room",
                         6,
                         100L
@@ -297,6 +340,7 @@ class RoomServiceTest {
         );
 
         verify(roomRepository, never()).save(any());
+        verify(roomCodeGenerator, never()).generate();
     }
 
     @Test
@@ -308,12 +352,12 @@ class RoomServiceTest {
 
         when(room.getStatus()).thenReturn(RoomStatus.CLOSED);
 
-        when(roomRepository.findByRoomCodeForUpdate("ABC123"))
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
 
         assertThrows(
                 IllegalStateException.class,
-                () -> roomService.joinRoom("ABC123", userId)
+                () -> roomService.joinRoom("ABC12345", userId)
         );
 
         verify(userRepository, never()).findById(any());
@@ -324,10 +368,12 @@ class RoomServiceTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> roomService.joinRoom("ABC123", 0L)
+                () -> roomService.joinRoom("ABC12345", 0L)
         );
 
-        verify(roomRepository, never()).findByRoomCodeForUpdate(anyString());
+        verify(roomRepository, never())
+                .findByRoomCodeForUpdate(anyString());
+
         verify(userRepository, never()).findById(any());
     }
 }

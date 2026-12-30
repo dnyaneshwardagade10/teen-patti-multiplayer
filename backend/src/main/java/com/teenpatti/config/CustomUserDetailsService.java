@@ -1,7 +1,9 @@
+
 package com.teenpatti.config;
 
 import com.teenpatti.user.User;
 import com.teenpatti.user.UserRepository;
+import com.teenpatti.user.UserStatus;
 
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -28,11 +30,11 @@ public class CustomUserDetailsService implements UserDetailsService {
                         )
                 );
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername())
-                .password(user.getPasswordHash())
-                .authorities("ROLE_USER")
-                .disabled(user.getStatus() != com.teenpatti.user.UserStatus.ACTIVE)
-                .build();
+        return new CustomUserPrincipal(
+                user.getId(),
+                user.getUsername(),
+                user.getPasswordHash(),
+                user.getStatus() == UserStatus.ACTIVE
+        );
     }
 }
