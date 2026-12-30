@@ -2,6 +2,7 @@
 package com.teenpatti.room;
 
 import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -16,7 +17,12 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     boolean existsByRoomCode(String roomCode);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT r FROM Room r WHERE r.roomCode = :roomCode")
+    @Query("""
+            SELECT r
+            FROM Room r
+            JOIN FETCH r.host
+            WHERE r.roomCode = :roomCode
+            """)
     Optional<Room> findByRoomCodeForUpdate(
             @Param("roomCode") String roomCode
     );
