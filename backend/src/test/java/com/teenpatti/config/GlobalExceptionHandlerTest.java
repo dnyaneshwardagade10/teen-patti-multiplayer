@@ -137,6 +137,18 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void resourceNotFoundShouldReturnNotFound() {
+
+        ResponseEntity<Map<String, String>> response =
+                exceptionHandler.handleResourceNotFound(
+                        new ResourceNotFoundException("Room not found")
+                );
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertEquals("Room not found", response.getBody().get("error"));
+    }
+
+    @Test
     void validationFailureShouldReturnFieldErrors() throws Exception {
 
         BeanPropertyBindingResult bindingResult =
