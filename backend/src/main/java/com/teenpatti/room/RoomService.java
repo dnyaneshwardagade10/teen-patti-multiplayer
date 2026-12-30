@@ -1,6 +1,7 @@
 
 package com.teenpatti.room;
 
+import com.teenpatti.config.ResourceNotFoundException;
 import com.teenpatti.room.dto.RoomDetailsResponse;
 import com.teenpatti.room.dto.RoomMemberResponse;
 import com.teenpatti.user.User;
@@ -96,7 +97,7 @@ public class RoomService {
 
         Room room = roomRepository.findByRoomCodeForUpdate(normalizedRoomCode)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Room not found")
+                        new ResourceNotFoundException("Room not found")
                 );
 
         if (room.getStatus() != RoomStatus.WAITING) {
@@ -183,7 +184,7 @@ public class RoomService {
 
         Room room = roomRepository.findByRoomCodeForUpdate(roomCode.trim())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Room not found")
+                        new ResourceNotFoundException("Room not found")
                 );
 
         RoomMember membership =
@@ -191,7 +192,7 @@ public class RoomService {
                         room.getId(),
                         userId
                 ).orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResourceNotFoundException(
                                 "You are not a member of this room"
                         )
                 );
@@ -214,7 +215,7 @@ public class RoomService {
 
         Room room = roomRepository.findByRoomCode(roomCode.trim())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Room not found")
+                        new ResourceNotFoundException("Room not found")
                 );
 
         List<RoomMemberResponse> members =
@@ -247,7 +248,7 @@ public class RoomService {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("User not found")
+                        new ResourceNotFoundException("User not found")
                 );
 
         if (user.getStatus() != UserStatus.ACTIVE) {

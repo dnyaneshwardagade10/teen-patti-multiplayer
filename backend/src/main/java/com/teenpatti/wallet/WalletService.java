@@ -1,6 +1,8 @@
 
 package com.teenpatti.wallet;
 
+import com.teenpatti.config.ResourceNotFoundException;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,7 +75,7 @@ public class WalletService {
 
         Wallet wallet = walletRepository.findByIdForUpdate(walletId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Wallet not found"));
+                        new ResourceNotFoundException("Wallet not found"));
 
         var existingTransaction =
                 transactionRepository.findByWalletIdAndIdempotencyKey(

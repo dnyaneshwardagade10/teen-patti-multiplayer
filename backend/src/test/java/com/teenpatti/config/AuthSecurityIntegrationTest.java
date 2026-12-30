@@ -37,6 +37,7 @@ class AuthSecurityIntegrationTest {
     private JwtService jwtService;
 
     private String validToken;
+    private Long userId;
 
     @BeforeEach
     void setUp() {
@@ -48,6 +49,8 @@ class AuthSecurityIntegrationTest {
         );
 
         userRepository.saveAndFlush(user);
+
+        userId = user.getId();
 
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
@@ -86,5 +89,21 @@ class AuthSecurityIntegrationTest {
                         .value("security_test_player@example.com"))
                 .andExpect(jsonPath("$.status")
                         .value("ACTIVE"));
+    }
+
+    @Test
+    void shouldRejectSuspendedUserEvenWithPreviouslyValidToken()
+            throws Exception {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow();
+
+        user.suspend();
+
+        userRepository.saveAndFlush(user);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + validToken))
+                .andExpect(status().isUnauthorized());
     }
 }
