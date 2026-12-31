@@ -65,13 +65,13 @@ public class Room {
     ) {
         if (roomCode == null || roomCode.isBlank() || roomCode.length() > 12) {
             throw new IllegalArgumentException(
-                "Room code must contain 1 to 12 characters"
+                    "Room code must contain 1 to 12 characters"
             );
         }
 
         if (name == null || name.isBlank() || name.length() > 60) {
             throw new IllegalArgumentException(
-                "Room name must contain 1 to 60 characters"
+                    "Room name must contain 1 to 60 characters"
             );
         }
 
@@ -81,13 +81,13 @@ public class Room {
 
         if (maxPlayers == null || maxPlayers < 2 || maxPlayers > 6) {
             throw new IllegalArgumentException(
-                "Maximum players must be between 2 and 6"
+                    "Maximum players must be between 2 and 6"
             );
         }
 
         if (bootAmount == null || bootAmount < 0) {
             throw new IllegalArgumentException(
-                "Boot amount cannot be negative"
+                    "Boot amount cannot be negative"
             );
         }
 
@@ -97,6 +97,30 @@ public class Room {
         this.maxPlayers = maxPlayers;
         this.bootAmount = bootAmount;
         this.status = RoomStatus.WAITING;
+    }
+
+    public void transferHost(User newHost) {
+        if (newHost == null) {
+            throw new IllegalArgumentException("New host cannot be null");
+        }
+
+        if (status != RoomStatus.WAITING) {
+            throw new IllegalStateException(
+                    "Host can only be transferred while room is waiting"
+            );
+        }
+
+        this.host = newHost;
+    }
+
+    public void close() {
+        if (status == RoomStatus.IN_GAME) {
+            throw new IllegalStateException(
+                    "An active game room cannot be closed"
+            );
+        }
+
+        this.status = RoomStatus.CLOSED;
     }
 
     public Long getId() {

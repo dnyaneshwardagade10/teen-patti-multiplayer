@@ -11,6 +11,7 @@ import com.teenpatti.user.UserStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -187,6 +188,13 @@ public class RoomService {
                         new ResourceNotFoundException("Room not found")
                 );
 
+        if (room.getStatus() != RoomStatus.WAITING) {
+            throw new IllegalStateException(
+                    "Players cannot leave a room while a game is active "
+                            + "or the room is closed"
+            );
+        }
+
         RoomMember membership =
                 roomMemberRepository.findByRoom_IdAndUser_Id(
                         room.getId(),
@@ -203,7 +211,34 @@ public class RoomService {
             );
         }
 
+        List<RoomMember> joinedMembers =
+                roomMemberRepository.findByRoom_IdAndStatus(
+                        room.getId(),
+                        RoomMemberStatus.JOINED
+                );
+
+        boolean isHost = membership.getUser().getId()
+                .equals(room.getHost().getId());
+
+        List<RoomMember> remainingMembers = joinedMembers.stream()
+                .filter(member -> !member.getUser().getId()
+                        .equals(userId))
+                .toList();
+
         membership.leave();
+
+        if (remainingMembers.isEmpty()) {
+            room.close();
+            return;
+        }
+
+        if (isHost) {
+            RoomMember nextHost = remainingMembers.stream()
+                    .min(Comparator.comparing(RoomMember::getSeatNumber))
+                    .orElseThrow();
+
+            room.transferHost(nextHost.getUser());
+        }
     }
 
     @Transactional(readOnly = true)

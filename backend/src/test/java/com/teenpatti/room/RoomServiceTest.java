@@ -243,8 +243,20 @@ class RoomServiceTest {
     void leaveRoomShouldChangeMembershipStatusToLeft() {
 
         Long userId = 2L;
+        Long hostId = 1L;
+
+        User hostUser = mock(User.class);
+
+        when(hostUser.getId()).thenReturn(hostId);
+        when(activeUser.getId()).thenReturn(userId);
 
         Room room = mock(Room.class);
+
+        RoomMember hostMembership = new RoomMember(
+                room,
+                hostUser,
+                1
+        );
 
         RoomMember membership = new RoomMember(
                 room,
@@ -256,14 +268,109 @@ class RoomServiceTest {
                 .thenReturn(Optional.of(room));
 
         when(room.getId()).thenReturn(10L);
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(hostUser);
 
         when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, userId))
                 .thenReturn(Optional.of(membership));
+
+        when(roomMemberRepository.findByRoom_IdAndStatus(
+                10L, RoomMemberStatus.JOINED))
+                .thenReturn(List.of(hostMembership, membership));
 
         roomService.leaveRoom("ABC12345", userId);
 
         assertEquals(RoomMemberStatus.LEFT, membership.getStatus());
         assertNotNull(membership.getLeftAt());
+
+        verify(room, never()).transferHost(any());
+        verify(room, never()).close();
+    }
+
+    @Test
+    void leaveRoomShouldTransferHostToNextJoinedPlayer() {
+
+        Long hostId = 1L;
+
+        User hostUser = mock(User.class);
+        User nextHost = mock(User.class);
+
+        when(hostUser.getId()).thenReturn(hostId);
+        when(nextHost.getId()).thenReturn(2L);
+
+        Room room = mock(Room.class);
+
+        RoomMember hostMembership = new RoomMember(
+                room,
+                hostUser,
+                1
+        );
+
+        RoomMember nextHostMembership = new RoomMember(
+                room,
+                nextHost,
+                2
+        );
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getId()).thenReturn(10L);
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(hostUser);
+
+        when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, hostId))
+                .thenReturn(Optional.of(hostMembership));
+
+        when(roomMemberRepository.findByRoom_IdAndStatus(
+                10L, RoomMemberStatus.JOINED))
+                .thenReturn(List.of(hostMembership, nextHostMembership));
+
+        roomService.leaveRoom("ABC12345", hostId);
+
+        assertEquals(RoomMemberStatus.LEFT, hostMembership.getStatus());
+
+        verify(room).transferHost(nextHost);
+        verify(room, never()).close();
+    }
+
+    @Test
+    void leaveRoomShouldCloseRoomWhenLastPlayerLeaves() {
+
+        Long userId = 1L;
+
+        User hostUser = mock(User.class);
+
+        when(hostUser.getId()).thenReturn(userId);
+
+        Room room = mock(Room.class);
+
+        RoomMember membership = new RoomMember(
+                room,
+                hostUser,
+                1
+        );
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getId()).thenReturn(10L);
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(hostUser);
+
+        when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, userId))
+                .thenReturn(Optional.of(membership));
+
+        when(roomMemberRepository.findByRoom_IdAndStatus(
+                10L, RoomMemberStatus.JOINED))
+                .thenReturn(List.of(membership));
+
+        roomService.leaveRoom("ABC12345", userId);
+
+        assertEquals(RoomMemberStatus.LEFT, membership.getStatus());
+
+        verify(room).close();
+        verify(room, never()).transferHost(any());
     }
 
     @Test
