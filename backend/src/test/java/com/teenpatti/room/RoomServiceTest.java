@@ -43,7 +43,6 @@ class RoomServiceTest {
 
     @BeforeEach
     void setUp() {
-
         activeUser = mock(User.class);
 
         lenient()
@@ -252,17 +251,8 @@ class RoomServiceTest {
 
         Room room = mock(Room.class);
 
-        RoomMember hostMembership = new RoomMember(
-                room,
-                hostUser,
-                1
-        );
-
-        RoomMember membership = new RoomMember(
-                room,
-                activeUser,
-                2
-        );
+        RoomMember hostMembership = new RoomMember(room, hostUser, 1);
+        RoomMember membership = new RoomMember(room, activeUser, 2);
 
         when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
@@ -300,17 +290,8 @@ class RoomServiceTest {
 
         Room room = mock(Room.class);
 
-        RoomMember hostMembership = new RoomMember(
-                room,
-                hostUser,
-                1
-        );
-
-        RoomMember nextHostMembership = new RoomMember(
-                room,
-                nextHost,
-                2
-        );
+        RoomMember hostMembership = new RoomMember(room, hostUser, 1);
+        RoomMember nextHostMembership = new RoomMember(room, nextHost, 2);
 
         when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
@@ -345,11 +326,7 @@ class RoomServiceTest {
 
         Room room = mock(Room.class);
 
-        RoomMember membership = new RoomMember(
-                room,
-                hostUser,
-                1
-        );
+        RoomMember membership = new RoomMember(room, hostUser, 1);
 
         when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
                 .thenReturn(Optional.of(room));
@@ -380,11 +357,8 @@ class RoomServiceTest {
 
         Room room = mock(Room.class);
 
-        RoomMember existingMembership = new RoomMember(
-                room,
-                activeUser,
-                1
-        );
+        RoomMember existingMembership =
+                new RoomMember(room, activeUser, 1);
 
         existingMembership.leave();
 
@@ -482,5 +456,199 @@ class RoomServiceTest {
                 .findByRoomCodeForUpdate(anyString());
 
         verify(userRepository, never()).findById(any());
+    }
+
+    // ==========================================
+    // DAY 10: KICK PLAYER TESTS
+    // ==========================================
+
+    @Test
+    void kickPlayerShouldMarkTargetAsKicked() {
+
+        Long hostId = 1L;
+        Long targetId = 2L;
+
+        User hostUser = mock(User.class);
+        User targetUser = mock(User.class);
+
+        when(hostUser.getId()).thenReturn(hostId);
+
+        Room room = mock(Room.class);
+
+        RoomMember targetMembership =
+                new RoomMember(room, targetUser, 2);
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(hostUser);
+        when(room.getId()).thenReturn(10L);
+
+        when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, targetId))
+                .thenReturn(Optional.of(targetMembership));
+
+        roomService.kickPlayer("ABC12345", hostId, targetId);
+
+        assertEquals(
+                RoomMemberStatus.KICKED,
+                targetMembership.getStatus()
+        );
+
+        assertNotNull(targetMembership.getLeftAt());
+
+        verify(roomMemberRepository)
+                .findByRoom_IdAndUser_Id(10L, targetId);
+    }
+
+    @Test
+    void kickPlayerShouldRejectNonHost() {
+
+        Long actualHostId = 1L;
+        Long requestingUserId = 2L;
+        Long targetId = 3L;
+
+        User actualHost = mock(User.class);
+
+        when(actualHost.getId()).thenReturn(actualHostId);
+
+        Room room = mock(Room.class);
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(actualHost);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> roomService.kickPlayer(
+                        "ABC12345",
+                        requestingUserId,
+                        targetId
+                )
+        );
+
+        verify(roomMemberRepository, never())
+                .findByRoom_IdAndUser_Id(anyLong(), anyLong());
+    }
+
+    @Test
+    void kickPlayerShouldRejectHostKickingThemselves() {
+
+        Long hostId = 1L;
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> roomService.kickPlayer(
+                        "ABC12345",
+                        hostId,
+                        hostId
+                )
+        );
+
+        verify(roomRepository, never())
+                .findByRoomCodeForUpdate(anyString());
+    }
+
+    @Test
+    void kickPlayerShouldRejectNonMember() {
+
+        Long hostId = 1L;
+        Long targetId = 2L;
+
+        User hostUser = mock(User.class);
+
+        when(hostUser.getId()).thenReturn(hostId);
+
+        Room room = mock(Room.class);
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(hostUser);
+        when(room.getId()).thenReturn(10L);
+
+        when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, targetId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                RuntimeException.class,
+                () -> roomService.kickPlayer(
+                        "ABC12345",
+                        hostId,
+                        targetId
+                )
+        );
+    }
+
+    @Test
+    void kickPlayerShouldRejectPlayerWhoAlreadyLeft() {
+
+        Long hostId = 1L;
+        Long targetId = 2L;
+
+        User hostUser = mock(User.class);
+        User targetUser = mock(User.class);
+
+        when(hostUser.getId()).thenReturn(hostId);
+
+        Room room = mock(Room.class);
+
+        RoomMember targetMembership =
+                new RoomMember(room, targetUser, 2);
+
+        targetMembership.leave();
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getStatus()).thenReturn(RoomStatus.WAITING);
+        when(room.getHost()).thenReturn(hostUser);
+        when(room.getId()).thenReturn(10L);
+
+        when(roomMemberRepository.findByRoom_IdAndUser_Id(10L, targetId))
+                .thenReturn(Optional.of(targetMembership));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> roomService.kickPlayer(
+                        "ABC12345",
+                        hostId,
+                        targetId
+                )
+        );
+
+        assertEquals(
+                RoomMemberStatus.LEFT,
+                targetMembership.getStatus()
+        );
+    }
+
+    @Test
+    void kickPlayerShouldRejectWhenRoomIsInGame() {
+
+        Long hostId = 1L;
+        Long targetId = 2L;
+
+        Room room = mock(Room.class);
+
+        when(roomRepository.findByRoomCodeForUpdate("ABC12345"))
+                .thenReturn(Optional.of(room));
+
+        when(room.getStatus()).thenReturn(RoomStatus.IN_GAME);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> roomService.kickPlayer(
+                        "ABC12345",
+                        hostId,
+                        targetId
+                )
+        );
+
+        verify(roomMemberRepository, never())
+                .findByRoom_IdAndUser_Id(anyLong(), anyLong());
     }
 }

@@ -219,4 +219,22 @@ class RoomControllerTest {
 
         verify(roomService).leaveRoom("AB12CD34", 1L);
     }
+
+    @Test
+    void kickPlayerShouldReturnNoContent() throws Exception {
+
+        doNothing().when(roomService)
+                .kickPlayer("AB12CD34", 1L, 2L);
+
+        mockMvc.perform(delete(
+                        "/api/rooms/AB12CD34/members/2"
+                ))
+                .andExpect(status().isNoContent());
+
+        verify(roomService).kickPlayer(
+                "AB12CD34",
+                1L,
+                2L
+        );
+    }
 }

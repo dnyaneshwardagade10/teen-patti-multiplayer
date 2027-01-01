@@ -94,9 +94,7 @@ public class RoomService {
             throw new IllegalArgumentException("Room code is required");
         }
 
-        String normalizedRoomCode = roomCode.trim();
-
-        Room room = roomRepository.findByRoomCodeForUpdate(normalizedRoomCode)
+        Room room = roomRepository.findByRoomCodeForUpdate(roomCode.trim())
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Room not found")
                 );
@@ -239,6 +237,63 @@ public class RoomService {
 
             room.transferHost(nextHost.getUser());
         }
+    }
+
+    // Day 10: Host-controlled player removal
+    @Transactional
+    public void kickPlayer(
+            String roomCode,
+            Long hostUserId,
+            Long targetUserId
+    ) {
+
+        validateUserId(hostUserId);
+        validateUserId(targetUserId);
+
+        if (roomCode == null || roomCode.isBlank()) {
+            throw new IllegalArgumentException("Room code is required");
+        }
+
+        if (hostUserId.equals(targetUserId)) {
+            throw new IllegalArgumentException(
+                    "Host cannot kick themselves"
+            );
+        }
+
+        Room room = roomRepository.findByRoomCodeForUpdate(roomCode.trim())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Room not found")
+                );
+
+        if (room.getStatus() != RoomStatus.WAITING) {
+            throw new IllegalStateException(
+                    "Players can only be kicked while the room is waiting"
+            );
+        }
+
+        if (!room.getHost().getId().equals(hostUserId)) {
+            throw new IllegalStateException(
+                    "Only the room host can kick players"
+            );
+        }
+
+        RoomMember targetMembership =
+                roomMemberRepository.findByRoom_IdAndUser_Id(
+                        room.getId(),
+                        targetUserId
+                ).orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Target player is not a member of this room"
+                        )
+                );
+
+        if (targetMembership.getStatus() != RoomMemberStatus.JOINED) {
+            throw new IllegalStateException(
+                    "Only currently joined players can be kicked"
+            );
+        }
+
+        targetMembership.kick();
     }
 
     @Transactional(readOnly = true)
