@@ -91,4 +91,19 @@ public class RoomController {
                 principal.getUserId()
         );
     }
+
+    @DeleteMapping("/{roomCode}/members/{targetUserId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void kickPlayer(
+            @PathVariable("roomCode") String roomCode,
+            @PathVariable("targetUserId") Long targetUserId,
+            @AuthenticationPrincipal CustomUserPrincipal principal
+    ) {
+
+        roomService.kickPlayer(
+                roomCode,
+                principal.getUserId(),
+                targetUserId
+        );
+    }
 }
